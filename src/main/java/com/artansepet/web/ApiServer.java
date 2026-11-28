@@ -3,8 +3,8 @@ package com.artansepet.web;
 import com.artansepet.exception.ArtanSepetException;
 import com.artansepet.exception.NotFoundException;
 import com.artansepet.model.Business;
+import com.artansepet.model.BusinessType;
 import com.artansepet.model.Customer;
-import com.artansepet.model.Location;
 import com.artansepet.model.Order;
 import com.artansepet.model.SurpriseBag;
 import com.artansepet.model.User;
@@ -44,12 +44,6 @@ import java.util.concurrent.Executors;
  * is kurallarini bilmez, sadece istegi cevirir ve yetkiyi kontrol eder.
  */
 public class ApiServer {
-
-    private static final Map<String, Location> SEMTLER = Map.of(
-            "Kadikoy", new Location(40.9903, 29.0290),
-            "Uskudar", new Location(41.0260, 29.0150),
-            "Besiktas", new Location(41.0430, 29.0050),
-            "Taksim", new Location(41.0370, 28.9850));
 
     private final AppContext ctx;
     private final Sessions sessions = new Sessions();
@@ -102,6 +96,7 @@ public class ApiServer {
             case "GET /api/health" -> Http.json(ex, 200, Map.of("status", "ok"));
             case "POST /api/login" -> login(ex);
             case "POST /api/register" -> register(ex);
+            case "GET /api/districts" -> Http.json(ex, 200, IstanbulDistricts.list());
             case "POST /api/logout" -> {
                 sessions.remove(ex);
                 Http.json(ex, 200, Map.of("ok", true));
@@ -147,14 +142,31 @@ public class ApiServer {
         Http.json(ex, 200, new AuthResponse(sessions.create(user.get().getId()), UserDto.of(user.get())));
     }
 
+    /** Musteri ya da isletme kaydi. role "business" ise tur ve adres de zorunlu. */
     private void register(HttpExchange ex) throws IOException {
         RegisterRequest req = Http.body(ex, RegisterRequest.class);
-        Location konum = req.district() == null
-                ? SEMTLER.get("Kadikoy")
-                : SEMTLER.getOrDefault(req.district(), SEMTLER.get("Kadikoy"));
-        Customer yeni = new Customer(req.name(), req.email(), req.password(), konum);
+        IstanbulDistricts.District ilce = IstanbulDistricts.get(req.district());
+        User yeni;
+        if ("business".equals(req.role())) {
+            BusinessType tur = parseType(req.businessType());
+            if (req.address() == null || req.address().isBlank()) {
+                throw new IllegalArgumentException("İşletme adresi boş olamaz");
+            }
+            String adres = req.address().trim() + ", " + ilce.label() + "/İstanbul";
+            yeni = new Business(req.name(), req.email(), req.password(), tur, adres, ilce.location());
+        } else {
+            yeni = new Customer(req.name(), req.email(), req.password(), ilce.location());
+        }
         ctx.users.save(yeni);
         Http.json(ex, 201, new AuthResponse(sessions.create(yeni.getId()), UserDto.of(yeni)));
+    }
+
+    private static BusinessType parseType(String value) {
+        try {
+            return BusinessType.valueOf(value);
+        } catch (IllegalArgumentException | NullPointerException e) {
+            throw new IllegalArgumentException("Lütfen işletme türünü seçin");
+        }
     }
 
     // ---------------- Paketler ----------------

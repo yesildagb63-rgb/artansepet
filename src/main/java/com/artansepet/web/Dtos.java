@@ -27,7 +27,9 @@ public final class Dtos {
 
     public record LoginRequest(String email, String password) { }
 
-    public record RegisterRequest(String name, String email, String password, String district) { }
+    /** role: "customer" (varsayilan) ya da "business". businessType ve address sadece isletmede kullanilir. */
+    public record RegisterRequest(String role, String name, String email, String password, String district,
+                                  String businessType, String address) { }
 
     public record OrderRequest(String bagId) { }
 

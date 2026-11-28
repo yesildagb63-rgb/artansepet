@@ -12,23 +12,46 @@ const DEMO = [
   { label: "Bahariye Pastanesi (işletme)", email: "pastane@artansepet.com" },
 ];
 
-const SEMTLER = [
-  { value: "Kadikoy", label: "Kadıköy" },
-  { value: "Uskudar", label: "Üsküdar" },
-  { value: "Besiktas", label: "Beşiktaş" },
-  { value: "Taksim", label: "Taksim" },
+type District = { value: string; label: string };
+
+const TURLER = [
+  { value: "BAKERY", label: "🥖 Fırın" },
+  { value: "PASTRY", label: "🍰 Pastane" },
+  { value: "CAFE", label: "☕ Kafe" },
+  { value: "RESTAURANT", label: "🍲 Restoran" },
+  { value: "MARKET", label: "🛒 Market" },
+  { value: "GREENGROCER", label: "🥕 Manav" },
+  { value: "HOTEL", label: "🏨 Otel" },
 ];
+
+const SELECT =
+  "mt-1 w-full rounded-xl border border-line bg-white px-4 py-3 outline-none focus:border-leaf-500 focus:ring-4 focus:ring-leaf-100";
 
 export default function Home() {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "register">("login");
-  const [form, setForm] = useState({ name: "", email: "", password: "", district: "Kadikoy" });
+  const [form, setForm] = useState({
+    role: "customer" as "customer" | "business",
+    name: "",
+    email: "",
+    password: "",
+    district: "Kadikoy",
+    businessType: "BAKERY",
+    address: "",
+  });
+  const [districts, setDistricts] = useState<District[]>([]);
+  const isBusiness = form.role === "business";
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const go = (u: User) => router.push(u.role === "business" ? "/isletme" : "/paketler");
 
   // Zaten giris yapmissa dogrudan kendi sayfasina gonder
+  // Istanbul'un 39 ilcesi Java'dan gelir (liste tek yerde)
+  useEffect(() => {
+    api<District[]>("/districts").then(setDistricts).catch(() => setDistricts([]));
+  }, []);
+
   useEffect(() => {
     const u = getUser();
     if (u) go(u);
@@ -122,7 +145,27 @@ export default function Home() {
 
           <form onSubmit={submit} className="mt-6 space-y-4">
             {mode === "register" && (
-              <Field label="Ad soyad" value={form.name} onChange={(v) => setForm({ ...form, name: v })} />
+              <div className="flex rounded-xl border border-line p-1">
+                {(["customer", "business"] as const).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => setForm({ ...form, role: r })}
+                    className={`flex-1 rounded-lg py-2 text-sm font-semibold transition ${
+                      form.role === r ? "bg-leaf-600 text-white" : "text-muted hover:text-ink"
+                    }`}
+                  >
+                    {r === "customer" ? "🛍️ Müşteri" : "🏪 İşletme"}
+                  </button>
+                ))}
+              </div>
+            )}
+            {mode === "register" && (
+              <Field
+                label={isBusiness ? "İşletme adı" : "Ad soyad"}
+                value={form.name}
+                onChange={(v) => setForm({ ...form, name: v })}
+              />
             )}
             <Field
               label="E-posta"
@@ -136,21 +179,44 @@ export default function Home() {
               value={form.password}
               onChange={(v) => setForm({ ...form, password: v })}
             />
-            {mode === "register" && (
+            {mode === "register" && isBusiness && (
               <label className="block">
-                <span className="text-sm font-medium">Semt</span>
+                <span className="text-sm font-medium">İşletme türü</span>
                 <select
-                  value={form.district}
-                  onChange={(e) => setForm({ ...form, district: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-line bg-white px-4 py-3 outline-none focus:border-leaf-500 focus:ring-4 focus:ring-leaf-100"
+                  value={form.businessType}
+                  onChange={(e) => setForm({ ...form, businessType: e.target.value })}
+                  className={SELECT}
                 >
-                  {SEMTLER.map((s) => (
-                    <option key={s.value} value={s.value}>
-                      {s.label}
+                  {TURLER.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
                     </option>
                   ))}
                 </select>
               </label>
+            )}
+            {mode === "register" && (
+              <label className="block">
+                <span className="text-sm font-medium">İlçe (İstanbul)</span>
+                <select
+                  value={form.district}
+                  onChange={(e) => setForm({ ...form, district: e.target.value })}
+                  className={SELECT}
+                >
+                  {districts.map((d) => (
+                    <option key={d.value} value={d.value}>
+                      {d.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {mode === "register" && isBusiness && (
+              <Field
+                label="Açık adres (mahalle, cadde, no)"
+                value={form.address}
+                onChange={(v) => setForm({ ...form, address: v })}
+              />
             )}
 
             {error && (

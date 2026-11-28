@@ -1,0 +1,6 @@
+frontend
+target
+docs
+.git
+.github
+**/node_modules
